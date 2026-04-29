@@ -1,0 +1,1064 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>deskOS · Linhard Zejneli</title>
+<link href="https://fonts.googleapis.com/css2?family=Fragment+Mono&family=Sora:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg1:#0b0d14;--bg2:#12151f;--bg3:#181c28;--bg4:#1e2232;
+  --glass:rgba(20,24,40,0.72);--glass2:rgba(30,35,56,0.88);
+  --brd:rgba(255,255,255,0.08);--brd2:rgba(255,255,255,0.14);
+  --acc:#6c63ff;--acc2:#a78bfa;--acc3:#38bdf8;
+  --red:#f87171;--green:#34d399;--amber:#fbbf24;
+  --txt:#e8eaf6;--txt2:#8892b0;--txt3:#4a5568;
+  --font:'Sora',system-ui,sans-serif;--mono:'Fragment Mono',monospace;
+  --dock-h:70px;--menu-h:28px;--r:12px;--r2:18px;
+}
+html,body{width:100%;height:100%;overflow:hidden;user-select:none}
+body{background:var(--bg1);color:var(--txt);font-family:var(--font);font-size:13px}
+
+/* WALLPAPER */
+#wallpaper{position:fixed;inset:0;z-index:0}
+#wp-canvas{width:100%;height:100%}
+
+/* MENUBAR */
+#menubar{
+  position:fixed;top:0;left:0;right:0;height:var(--menu-h);z-index:1000;
+  background:rgba(8,10,18,0.7);backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--brd);
+  display:flex;align-items:center;padding:0 1rem;gap:1.5rem;
+}
+.mb-logo{font-weight:700;font-size:.95rem;letter-spacing:-.02em;color:var(--acc2);cursor:default}
+.mb-menus{display:flex;gap:.05rem;margin-right:auto}
+.mb-item{padding:0 .6rem;height:var(--menu-h);display:flex;align-items:center;border-radius:4px;color:var(--txt2);cursor:default;font-size:.78rem;transition:.1s}
+.mb-item:hover{background:rgba(255,255,255,.08);color:var(--txt)}
+.mb-right{display:flex;align-items:center;gap:.75rem}
+.mb-clock{font-size:.76rem;color:var(--txt2);font-variant-numeric:tabular-nums;min-width:72px;text-align:right;cursor:default}
+
+/* DESKTOP */
+#desktop{position:fixed;top:var(--menu-h);left:0;right:0;bottom:var(--dock-h);z-index:1}
+
+/* WINDOWS */
+.win{
+  position:absolute;background:var(--glass);
+  backdrop-filter:blur(30px) saturate(1.6);
+  border:1px solid var(--brd2);border-radius:var(--r2);
+  box-shadow:0 32px 80px rgba(0,0,0,.65),0 0 0 1px rgba(255,255,255,.04);
+  display:flex;flex-direction:column;overflow:hidden;
+  min-width:300px;min-height:200px;
+}
+.win.focused{border-color:rgba(108,99,255,.4);box-shadow:0 40px 100px rgba(0,0,0,.75),0 0 0 1px rgba(108,99,255,.25)}
+.win.opening{animation:wOpen .22s cubic-bezier(.34,1.56,.64,1)}
+@keyframes wOpen{from{transform:scale(.88) translateY(8px);opacity:0}}
+.titlebar{
+  height:36px;flex-shrink:0;display:flex;align-items:center;padding:0 .75rem;gap:.5rem;
+  cursor:grab;border-bottom:1px solid var(--brd);background:rgba(255,255,255,.02);
+}
+.titlebar:active{cursor:grabbing}
+.tb-dots{display:flex;gap:5px}
+.dot{width:12px;height:12px;border-radius:50%;cursor:pointer;flex-shrink:0;transition:.15s}
+.dot-r{background:#f87171}.dot-r:hover{background:#fca5a5}
+.dot-y{background:#fbbf24}.dot-y:hover{background:#fcd34d}
+.dot-g{background:#34d399}.dot-g:hover{background:#6ee7b7}
+.tb-title{flex:1;text-align:center;font-size:.74rem;font-weight:500;color:var(--txt2);pointer-events:none}
+.tb-r{width:52px}
+.win-body{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.rh{position:absolute;bottom:0;right:0;width:18px;height:18px;cursor:se-resize;z-index:10}
+.rh::after{content:'';position:absolute;bottom:4px;right:4px;width:7px;height:7px;border-bottom:1.5px solid var(--brd2);border-right:1.5px solid var(--brd2)}
+
+/* DOCK */
+#dock{
+  position:fixed;bottom:8px;left:50%;transform:translateX(-50%);
+  background:rgba(15,18,32,.8);backdrop-filter:blur(32px);
+  border:1px solid var(--brd2);border-radius:22px;
+  display:flex;align-items:flex-end;padding:6px 12px;gap:6px;z-index:1000;
+  box-shadow:0 8px 40px rgba(0,0,0,.55);
+}
+.di{display:flex;flex-direction:column;align-items:center;position:relative;cursor:pointer;transition:transform .15s}
+.di:hover{transform:translateY(-10px) scale(1.22)}
+.di-ico{width:48px;height:48px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;transition:.15s}
+.di-lbl{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);background:var(--bg2);border:1px solid var(--brd2);border-radius:6px;padding:2px 8px;font-size:.68rem;white-space:nowrap;opacity:0;pointer-events:none;transition:.15s}
+.di:hover .di-lbl{opacity:1}
+.di-dot{width:4px;height:4px;border-radius:50%;background:var(--acc2);margin-top:3px;opacity:0;transition:.2s}
+.di-dot.on{opacity:1}
+.dock-sep{width:1px;background:var(--brd2);height:36px;margin:0 4px;align-self:center}
+
+/* APP ICON BACKGROUNDS */
+.ico-purple{background:linear-gradient(135deg,#4c1d95,#7c3aed)}
+.ico-teal{background:linear-gradient(135deg,#134e4a,#0d9488)}
+.ico-slate{background:linear-gradient(135deg,#1e293b,#475569)}
+.ico-amber{background:linear-gradient(135deg,#78350f,#d97706)}
+.ico-orange{background:linear-gradient(135deg,#9a3412,#ea580c)}
+.ico-pink{background:linear-gradient(135deg,#831843,#db2777)}
+.ico-indigo{background:linear-gradient(135deg,#312e81,#6366f1)}
+.ico-green{background:linear-gradient(135deg,#14532d,#16a34a)}
+
+/* CONTEXT MENU */
+#ctx{position:fixed;background:var(--glass2);backdrop-filter:blur(24px);border:1px solid var(--brd2);border-radius:10px;padding:.4rem;z-index:9999;min-width:175px;display:none;box-shadow:0 16px 48px rgba(0,0,0,.5)}
+.cx{padding:.42rem .75rem;border-radius:6px;cursor:pointer;font-size:.82rem;color:var(--txt2);transition:.1s;display:flex;align-items:center;gap:.5rem}
+.cx:hover{background:rgba(108,99,255,.22);color:var(--txt)}
+.cx-sep{height:1px;background:var(--brd);margin:.3rem 0}
+
+/* NOTIFICATIONS */
+#notifs{position:fixed;top:calc(var(--menu-h) + 8px);right:12px;z-index:2000;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.ntf{background:var(--glass2);backdrop-filter:blur(20px);border:1px solid var(--brd2);border-radius:var(--r);padding:.7rem 1rem;width:256px;box-shadow:0 8px 32px rgba(0,0,0,.4);animation:ntfIn .3s cubic-bezier(.34,1.56,.64,1);pointer-events:all}
+@keyframes ntfIn{from{transform:translateX(280px);opacity:0}}
+.ntf-t{font-size:.8rem;font-weight:600;margin-bottom:.12rem}
+.ntf-m{font-size:.74rem;color:var(--txt2)}
+
+/* SCROLLBARS */
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--brd2);border-radius:2px}
+
+/* ── FINDER ── */
+.finder-wrap{display:flex;height:100%}
+.finder-sidebar{width:155px;border-right:1px solid var(--brd);padding:.6rem 0;flex-shrink:0;overflow-y:auto}
+.fs-sec{font-size:.63rem;letter-spacing:.1em;color:var(--txt3);padding:.4rem .75rem .15rem;text-transform:uppercase}
+.fs-it{display:flex;align-items:center;gap:.45rem;padding:.38rem .65rem;cursor:pointer;border-radius:6px;margin:0 4px;color:var(--txt2);font-size:.8rem;transition:.1s}
+.fs-it:hover{background:rgba(255,255,255,.06);color:var(--txt)}
+.fs-it.act{background:rgba(108,99,255,.18);color:var(--acc2)}
+.finder-files{flex:1;padding:.85rem;overflow-y:auto;display:flex;flex-wrap:wrap;gap:.65rem;align-content:flex-start}
+.fi{width:68px;text-align:center;cursor:pointer;padding:.35rem;border-radius:8px;transition:.15s}
+.fi:hover{background:rgba(255,255,255,.07)}
+.fi-ico{font-size:1.9rem;margin-bottom:.15rem;display:block}
+.fi-nm{font-size:.65rem;color:var(--txt2);line-height:1.3;word-break:break-word}
+
+/* ── TERMINAL ── */
+.terminal{background:#080a10;height:100%;padding:.75rem;font-family:var(--mono);font-size:.8rem;overflow-y:auto;color:#c8d3f5;flex:1}
+.tl{line-height:1.65}
+.tp{color:var(--acc2)}.tc{color:var(--txt)}.to{color:var(--txt2)}.te{color:var(--red)}
+.tg{color:var(--green)}.ta{color:var(--amber)}.tb-c{color:var(--acc3)}
+.ti-row{display:flex;align-items:center;gap:.25rem;margin-top:.25rem;padding:.3rem .75rem;background:#060810;border-top:1px solid var(--brd);flex-shrink:0}
+.ti{background:none;border:none;outline:none;color:var(--txt);font-family:var(--mono);font-size:.8rem;flex:1;caret-color:var(--acc2)}
+
+/* ── NOTES ── */
+.notes-wrap{display:flex;height:100%}
+.nl{width:175px;border-right:1px solid var(--brd);overflow-y:auto;padding:.5rem}
+.ni{padding:.45rem .55rem;border-radius:8px;cursor:pointer;margin-bottom:.15rem;transition:.1s;border:1px solid transparent}
+.ni:hover{background:rgba(255,255,255,.05)}
+.ni.act{background:rgba(108,99,255,.14);border-color:rgba(108,99,255,.28)}
+.ni-t{font-size:.8rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ni-p{font-size:.7rem;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:.1rem}
+.ne{flex:1;display:flex;flex-direction:column}
+.ntb{padding:.5rem .75rem;border-bottom:1px solid var(--brd);display:flex;gap:.35rem;align-items:center;flex-shrink:0}
+.ntbb{padding:.22rem .5rem;background:rgba(255,255,255,.06);border:1px solid var(--brd);border-radius:5px;color:var(--txt2);font-size:.76rem;cursor:pointer;transition:.1s;font-family:inherit}
+.ntbb:hover{background:rgba(255,255,255,.1);color:var(--txt)}
+.nc{flex:1;padding:.75rem 1rem;outline:none;color:var(--txt);font-size:.88rem;line-height:1.75;resize:none;background:none;border:none;font-family:inherit;overflow-y:auto}
+.new-n{width:100%;padding:.38rem;background:rgba(108,99,255,.12);border:1px dashed rgba(108,99,255,.28);border-radius:7px;color:var(--acc2);font-size:.76rem;cursor:pointer;margin-bottom:.4rem;transition:.15s;font-family:inherit}
+.new-n:hover{background:rgba(108,99,255,.22)}
+
+/* ── CALCULATOR ── */
+.calc{height:100%;display:flex;flex-direction:column}
+.calc-disp{padding:1rem 1.2rem;text-align:right;border-bottom:1px solid var(--brd);flex-shrink:0}
+.calc-expr{font-size:.75rem;color:var(--txt3);min-height:1rem;font-family:var(--mono);margin-bottom:.25rem}
+.calc-val{font-family:var(--mono);font-size:2.1rem;font-weight:300;color:var(--txt);letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cg{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;flex:1;background:var(--brd)}
+.cb{border:none;background:var(--bg3);color:var(--txt);font-size:1.05rem;font-family:inherit;cursor:pointer;transition:.08s;display:flex;align-items:center;justify-content:center}
+.cb:hover{background:var(--bg4)}
+.cb:active{background:rgba(108,99,255,.22);transform:scale(.97)}
+.cb.op{color:var(--acc2);font-weight:600}
+.cb.fn{color:var(--txt2);font-size:.88rem}
+.cb.eq{background:var(--acc);color:#fff;font-weight:700}
+.cb.eq:hover{background:#5a52e0}
+.cb.z2{grid-column:span 2}
+
+/* ── MUSIC ── */
+.music-wrap{height:100%;display:flex;flex-direction:column;gap:.75rem;padding:1rem;overflow-y:auto}
+.m-viz{width:100%;border-radius:var(--r);overflow:hidden;min-height:120px;flex-shrink:0}
+.m-viz canvas{width:100%;height:120px;display:block}
+.m-title{font-size:.95rem;font-weight:600;text-align:center}
+.m-sub{font-size:.76rem;color:var(--txt2);text-align:center}
+.m-prog-row{display:flex;align-items:center;gap:.5rem}
+.m-time{font-size:.7rem;color:var(--txt3);font-family:var(--mono);min-width:28px}
+.m-prog{flex:1;height:3px;background:var(--bg3);border-radius:999px;cursor:pointer}
+.m-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--acc),var(--acc3));transition:width .15s}
+.m-ctrls{display:flex;align-items:center;justify-content:center;gap:.65rem}
+.mc{width:34px;height:34px;border-radius:50%;border:1px solid var(--brd2);background:var(--bg3);color:var(--txt);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.85rem;transition:.15s}
+.mc:hover{background:var(--bg4);border-color:var(--acc2)}
+.mc.pl{background:var(--acc);border-color:var(--acc);width:42px;height:42px;font-size:1rem}
+.mc.pl:hover{background:#5a52e0}
+.tl-list{display:flex;flex-direction:column;gap:2px}
+.ti-t{display:flex;align-items:center;gap:.55rem;padding:.38rem .55rem;border-radius:6px;cursor:pointer;transition:.1s}
+.ti-t:hover{background:rgba(255,255,255,.06)}
+.ti-t.act{background:rgba(108,99,255,.14)}
+.ti-n{width:1.4rem;text-align:center;font-size:.68rem;color:var(--txt3)}
+.ti-info{flex:1;min-width:0}
+.ti-name{font-size:.8rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ti-art{font-size:.7rem;color:var(--txt2)}
+.ti-dur{font-size:.7rem;color:var(--txt3);font-family:var(--mono)}
+
+/* ── PORTFOLIO ── */
+.pf{padding:1.25rem;overflow-y:auto;height:100%}
+.pf-hero{text-align:center;padding:1rem 0 .75rem}
+.pf-av{width:68px;height:68px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--acc3));margin:0 auto .85rem;display:flex;align-items:center;justify-content:center;font-size:1.9rem;border:3px solid rgba(108,99,255,.35)}
+.pf-name{font-size:1.35rem;font-weight:700;letter-spacing:-.03em;margin-bottom:.2rem}
+.pf-role{font-size:.78rem;color:var(--acc2);letter-spacing:.05em;text-transform:uppercase}
+.pf-bio{font-size:.8rem;color:var(--txt2);max-width:310px;margin:.65rem auto;line-height:1.65;text-align:center}
+.pf-links{display:flex;justify-content:center;gap:.4rem;flex-wrap:wrap;margin-bottom:1.25rem}
+.pf-lnk{padding:.3rem .75rem;border:1px solid var(--brd2);border-radius:999px;font-size:.73rem;color:var(--txt2);cursor:pointer;transition:.15s}
+.pf-lnk:hover{background:rgba(108,99,255,.14);color:var(--acc2);border-color:rgba(108,99,255,.35)}
+.pf-sec{margin-bottom:1.5rem}
+.pf-sec-t{font-size:.65rem;letter-spacing:.14em;color:var(--txt3);text-transform:uppercase;margin-bottom:.65rem;padding-bottom:.35rem;border-bottom:1px solid var(--brd)}
+.sk-bar{margin-bottom:.55rem}
+.sk-i{display:flex;justify-content:space-between;margin-bottom:.25rem;font-size:.76rem}
+.sk-n{color:var(--txt2)}.sk-p{color:var(--acc2);font-weight:600}
+.sk-tr{height:3px;background:var(--bg3);border-radius:999px;overflow:hidden}
+.sk-fl{height:100%;border-radius:999px;transition:width 1.1s cubic-bezier(.4,0,.2,1)}
+.pc{background:var(--bg3);border:1px solid var(--brd);border-radius:var(--r);padding:.7rem;margin-bottom:.45rem;cursor:pointer;transition:.15s}
+.pc:hover{border-color:var(--brd2);background:var(--bg4)}
+.pc-hd{display:flex;align-items:center;gap:.45rem;margin-bottom:.25rem}
+.pc-nm{font-weight:600;font-size:.85rem}
+.pc-bdg{font-size:.63rem;padding:1px 5px;border-radius:4px;border:1px solid;font-weight:600}
+.pc-d{font-size:.76rem;color:var(--txt2);line-height:1.5}
+.pc-tags{display:flex;gap:.28rem;flex-wrap:wrap;margin-top:.35rem}
+.pc-tag{font-size:.63rem;padding:1px 6px;background:rgba(108,99,255,.1);color:var(--acc2);border-radius:4px}
+.tl-item{display:flex;gap:.65rem;padding-bottom:.85rem;position:relative}
+.tl-item::before{content:'';position:absolute;left:6px;top:16px;bottom:0;width:1px;background:var(--brd)}
+.tl-dot{width:13px;height:13px;border-radius:50%;background:var(--acc);flex-shrink:0;margin-top:3px;border:2px solid var(--bg1)}
+.tl-t{font-size:.83rem;font-weight:600}.tl-s{font-size:.73rem;color:var(--acc2);margin:.08rem 0}.tl-d{font-size:.7rem;color:var(--txt3)}
+
+/* ── SETTINGS ── */
+.sets{padding:1.25rem;overflow-y:auto;height:100%}
+.set-sec{margin-bottom:1.5rem}
+.set-t{font-size:.8rem;font-weight:600;margin-bottom:.65rem;color:var(--txt)}
+.set-row{display:flex;align-items:center;justify-content:space-between;padding:.55rem 0;border-bottom:1px solid var(--brd)}
+.set-row:last-child{border:none}
+.set-lbl{font-size:.8rem;color:var(--txt2)}
+.set-val{font-size:.78rem;color:var(--acc2)}
+.tog{width:34px;height:18px;border-radius:999px;position:relative;cursor:pointer;transition:.2s;background:var(--bg4);border:1px solid var(--brd2)}
+.tog.on{background:var(--acc)}
+.tog::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:.2s}
+.tog.on::after{left:18px}
+.wp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem;margin-top:.45rem}
+.wp-th{height:46px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:.15s;display:flex;align-items:center;justify-content:center;font-size:.58rem;color:rgba(255,255,255,.55);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.wp-th.act{border-color:var(--acc)}
+
+
+/* ── MENUBAR DROPDOWNS / GLOBAL UI ── */
+.mb-wrap{position:relative;height:var(--menu-h);display:flex;align-items:center}
+.mb-wrap>.mb-item{cursor:pointer}
+.mb-wrap.open>.mb-item{background:rgba(255,255,255,.08);color:var(--txt)}
+.mb-drop{position:absolute;top:calc(var(--menu-h) - 1px);left:0;min-width:205px;background:var(--glass2);backdrop-filter:blur(24px);border:1px solid var(--brd2);border-radius:0 0 10px 10px;padding:.35rem;display:none;box-shadow:0 16px 48px rgba(0,0,0,.5);z-index:9998}
+.mb-wrap.open .mb-drop{display:block;animation:dropIn .12s ease-out}
+@keyframes dropIn{from{opacity:0;transform:translateY(-4px)}}
+.md-opt{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.43rem .55rem;border-radius:6px;color:var(--txt2);font-size:.76rem;white-space:nowrap;cursor:pointer}
+.md-opt:hover{background:rgba(108,99,255,.18);color:var(--txt)}
+.md-opt span:first-child{display:flex;align-items:center;gap:.45rem}
+.md-sep{height:1px;background:var(--brd);margin:.3rem .2rem}
+kbd{font-family:var(--mono);font-size:.62rem;color:var(--txt3);border:1px solid var(--brd);border-radius:4px;padding:1px 4px;background:rgba(255,255,255,.04)}
+body.no-anim *,body.no-anim *::before,body.no-anim *::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+body.dock-auto #dock{transform:translateX(-50%) translateY(58px);opacity:.25;transition:.25s}
+body.dock-auto #dock:hover{transform:translateX(-50%) translateY(0);opacity:1}
+.info-content{padding:1rem;overflow:auto;height:100%;line-height:1.65;color:var(--txt2)}
+.info-content h3{color:var(--txt);font-size:1rem;margin-bottom:.5rem}.info-content p{margin-bottom:.55rem}.info-content ul{padding-left:1.1rem;margin:.35rem 0}.info-content code{font-family:var(--mono);color:var(--acc3)}
+.fi.opening-file{background:rgba(108,99,255,.14);border:1px solid rgba(108,99,255,.25)}
+.status-pill{font-size:.62rem;padding:1px 6px;border:1px solid var(--brd2);border-radius:999px;color:var(--txt3)}
+
+input,textarea{color-scheme:dark}
+</style>
+</head>
+<body>
+
+<div id="wallpaper"><canvas id="wp-canvas"></canvas></div>
+
+<div id="menubar">
+  <div class="mb-logo" onclick="openApp('portfolio')">⬡ deskOS</div>
+  <div class="mb-menus">
+    <div class="mb-item" id="mb-active" onclick="focusActiveApp()" style="color:var(--txt);font-weight:600">Finder</div>
+    <div class="mb-wrap" id="menu-file"><div class="mb-item" onclick="toggleMenu(event,'file')">Datei</div><div class="mb-drop">
+      <div class="md-opt" onclick="menuAction('open-finder')"><span>📁 Finder öffnen</span><kbd>⌘O</kbd></div>
+      <div class="md-opt" onclick="menuAction('new-note')"><span>📝 Neue Notiz</span><kbd>⌘N</kbd></div>
+      <div class="md-opt" onclick="menuAction('open-portfolio')"><span>👤 Portfolio öffnen</span></div>
+      <div class="md-sep"></div>
+      <div class="md-opt" onclick="menuAction('close-active')"><span>🔴 Aktives Fenster schließen</span><kbd>⌘W</kbd></div>
+      <div class="md-opt" onclick="menuAction('close-all')"><span>🧹 Alle Fenster schließen</span></div>
+    </div></div>
+    <div class="mb-wrap" id="menu-edit"><div class="mb-item" onclick="toggleMenu(event,'edit')">Bearbeiten</div><div class="mb-drop">
+      <div class="md-opt" onclick="menuAction('copy-profile')"><span>📋 Profiltext kopieren</span><kbd>⌘C</kbd></div>
+      <div class="md-opt" onclick="menuAction('contact')"><span>📧 Kontakt öffnen</span></div>
+      <div class="md-opt" onclick="menuAction('select-terminal')"><span>⌨️ Terminal fokussieren</span></div>
+    </div></div>
+    <div class="mb-wrap" id="menu-view"><div class="mb-item" onclick="toggleMenu(event,'view')">Ansicht</div><div class="mb-drop">
+      <div class="md-opt" onclick="menuAction('wallpaper')"><span>🖼 Hintergrund wechseln</span></div>
+      <div class="md-opt" onclick="menuAction('arrange')"><span>🪟 Fenster anordnen</span></div>
+      <div class="md-opt" onclick="menuAction('minimize-all')"><span>➖ Alle minimieren</span></div>
+      <div class="md-opt" onclick="menuAction('fullscreen')"><span>🟢 Aktives Fenster maximieren</span></div>
+    </div></div>
+    <div class="mb-wrap" id="menu-help"><div class="mb-item" onclick="toggleMenu(event,'help')">Hilfe</div><div class="mb-drop">
+      <div class="md-opt" onclick="menuAction('shortcuts')"><span>⌨️ Tastenkürzel</span></div>
+      <div class="md-opt" onclick="menuAction('about')"><span>ℹ️ Über dieses Portfolio</span></div>
+      <div class="md-opt" onclick="menuAction('github-ready')"><span>🚀 GitHub Check</span></div>
+    </div></div>
+  </div>
+  <div class="mb-right">
+    <span class="status-pill">online</span>
+    <div class="mb-clock" id="mb-clock">Mi, 29. Apr  09:00</div>
+  </div>
+</div>
+
+<div id="desktop" oncontextmenu="showCtx(event)"></div>
+
+<div id="ctx">
+  <div class="cx" onclick="openApp('finder')">📁 Finder öffnen</div>
+  <div class="cx" onclick="cycleWP();notify('Desktop','Hintergrund gewechselt')">🖼 Hintergrund wechseln</div>
+  <div class="cx" onclick="arrangeWins();notify('Desktop','Fenster angeordnet')">🪟 Fenster anordnen</div>
+  <div class="cx-sep"></div>
+  <div class="cx" onclick="openApp('portfolio')">👤 Portfolio</div>
+  <div class="cx" onclick="openApp('terminal')">⌨️ Terminal</div>
+  <div class="cx" onclick="openApp('notes');setTimeout(newNote,80)">📝 Neue Notiz</div>
+  <div class="cx-sep"></div>
+  <div class="cx" onclick="openApp('settings')">⚙️ Einstellungen</div>
+</div>
+
+<div id="notifs"></div>
+
+<div id="dock">
+  <div class="di" onclick="openApp('finder')"><div class="di-ico ico-teal">📁</div><div class="di-lbl">Finder</div><div class="di-dot" id="dd-finder"></div></div>
+  <div class="di" onclick="openApp('portfolio')"><div class="di-ico ico-purple">👤</div><div class="di-lbl">Portfolio</div><div class="di-dot" id="dd-portfolio"></div></div>
+  <div class="di" onclick="openApp('terminal')"><div class="di-ico ico-slate">⌨️</div><div class="di-lbl">Terminal</div><div class="di-dot" id="dd-terminal"></div></div>
+  <div class="di" onclick="openApp('notes')"><div class="di-ico ico-amber">📝</div><div class="di-lbl">Notizen</div><div class="di-dot" id="dd-notes"></div></div>
+  <div class="di" onclick="openApp('calc')"><div class="di-ico ico-orange">🧮</div><div class="di-lbl">Rechner</div><div class="di-dot" id="dd-calc"></div></div>
+  <div class="di" onclick="openApp('music')"><div class="di-ico ico-pink">🎵</div><div class="di-lbl">Music</div><div class="di-dot" id="dd-music"></div></div>
+  <div class="dock-sep"></div>
+  <div class="di" onclick="openApp('settings')"><div class="di-ico ico-indigo">⚙️</div><div class="di-lbl">Einstellungen</div><div class="di-dot" id="dd-settings"></div></div>
+</div>
+
+<script>
+// ── WALLPAPER ────────────────────────────────────────────────────────────────
+const wpc=document.getElementById('wp-canvas');
+const wpctx=wpc.getContext('2d');
+let wpI=0,blobs=[];
+const WPS=[
+  {bg:['#080b14','#140b30','#050d20'],ac:['#6c63ff44','#38bdf833','#a78bfa22']},
+  {bg:['#061820','#0d2b1a','#1a0d28'],ac:['#38bdf844','#34d39933','#6c63ff22']},
+  {bg:['#1a0800','#2a1400','#180018'],ac:['#fb923c44','#fbbf2433','#f472b622']},
+  {bg:['#010d1a','#00140a','#0a0a00'],ac:['#38bdf844','#34d39933','#fbbf2422']},
+];
+function initWP(){
+  wpc.width=innerWidth;wpc.height=innerHeight;
+  blobs=Array.from({length:6},()=>({x:Math.random()*wpc.width,y:Math.random()*wpc.height,vx:(Math.random()-.5)*.25,vy:(Math.random()-.5)*.25,r:160+Math.random()*220}));
+}
+function drawWP(){
+  const w=WPS[wpI];
+  const g=wpctx.createLinearGradient(0,0,wpc.width,wpc.height);
+  g.addColorStop(0,w.bg[0]);g.addColorStop(.5,w.bg[1]);g.addColorStop(1,w.bg[2]);
+  wpctx.fillStyle=g;wpctx.fillRect(0,0,wpc.width,wpc.height);
+  blobs.forEach((b,i)=>{
+    const rg=wpctx.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r);
+    rg.addColorStop(0,w.ac[i%w.ac.length]);rg.addColorStop(1,'transparent');
+    wpctx.fillStyle=rg;wpctx.fillRect(0,0,wpc.width,wpc.height);
+  });
+}
+function animWP(){
+  blobs.forEach(b=>{b.x+=b.vx;b.y+=b.vy;if(b.x<0||b.x>wpc.width)b.vx*=-1;if(b.y<0||b.y>wpc.height)b.vy*=-1;});
+  drawWP();requestAnimationFrame(animWP);
+}
+function cycleWP(){wpI=(wpI+1)%WPS.length;updateWPThumbs();}
+initWP();animWP();
+window.addEventListener('resize',initWP);
+
+// ── CLOCK ────────────────────────────────────────────────────────────────────
+function tick(){
+  const n=new Date();
+  const days=['So','Mo','Di','Mi','Do','Fr','Sa'];
+  const months=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+  document.getElementById('mb-clock').textContent=`${days[n.getDay()]}, ${n.getDate()}. ${months[n.getMonth()]}  ${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`;
+}
+tick();setInterval(tick,15000);
+
+// ── NOTIFICATIONS ─────────────────────────────────────────────────────────────
+let notifOn=true;
+function notify(t,m,force=false){
+  if(!notifOn && !force)return;
+  const c=document.getElementById('notifs');
+  const el=document.createElement('div');el.className='ntf';
+  el.innerHTML=`<div class="ntf-t">${t}</div><div class="ntf-m">${m}</div>`;
+  c.appendChild(el);
+  setTimeout(()=>{el.style.cssText+='transition:.3s;opacity:0;transform:translateX(280px)';setTimeout(()=>el.remove(),320)},3200);
+}
+
+// ── CONTEXT MENU ─────────────────────────────────────────────────────────────
+const ctxEl=document.getElementById('ctx');
+function showCtx(e){
+  e.preventDefault();
+  ctxEl.style.display='block';
+  ctxEl.style.left=Math.min(e.clientX,innerWidth-185)+'px';
+  ctxEl.style.top=Math.min(e.clientY,innerHeight-210)+'px';
+}
+function closeMenus(){document.querySelectorAll('.mb-wrap.open').forEach(m=>m.classList.remove('open'));}
+function toggleMenu(e,key){
+  e.stopPropagation();
+  const m=document.getElementById('menu-'+key);
+  const isOpen=m&&m.classList.contains('open');
+  closeMenus();
+  if(m&&!isOpen)m.classList.add('open');
+}
+document.addEventListener('click',()=>{ctxEl.style.display='none';closeMenus();});
+
+const PERSONAL={
+  name:'Linhard Zejneli',
+  role:'IMS Schüler · Webentwicklung · Portfolio',
+  place:'Brugg, Schweiz',
+  website:'https://linhard-portfolio-pro.vercel.app/',
+  kaggle:'https://www.kaggle.com/linhardzejneli',
+  linkedin:'https://www.linkedin.com/pub/dir/Linhard/Zejneli',
+  contact:'https://linhard-portfolio-pro.vercel.app/#kontakt'
+};
+const PROFILE_TEXT=`${PERSONAL.name} — ${PERSONAL.role}. Standort: ${PERSONAL.place}. Fokus: Webentwicklung, Datenanalyse, sauberes Design, Teamwork und stetige Verbesserung. Portfolio: ${PERSONAL.website}`;
+
+// ── WINDOW MANAGER ────────────────────────────────────────────────────────────
+let zTop=10,openWins={},activeApp='finder';
+let maxed={};
+const WDEF={
+  finder:{t:'Finder',w:660,h:400,x:70,y:55},
+  terminal:{t:'Terminal',w:560,h:360,x:110,y:95},
+  notes:{t:'Notizen',w:500,h:410,x:150,y:75},
+  calc:{t:'Rechner',w:275,h:370,x:300,y:115},
+  music:{t:'Music',w:460,h:480,x:190,y:55},
+  portfolio:{t:'Portfolio',w:540,h:510,x:90,y:45},
+  settings:{t:'Einstellungen',w:420,h:390,x:240,y:100},
+};
+
+function appTitle(id){return (WDEF[id]&&WDEF[id].t)||'Info';}
+function setActiveApp(id){
+  if(WDEF[id])activeApp=id;
+  const mb=document.getElementById('mb-active');
+  if(mb)mb.textContent=appTitle(activeApp);
+}
+function focusActiveApp(){if(activeApp&&openWins[activeApp])openApp(activeApp);else openApp('finder');}
+function refreshOpenCount(){
+  const count=Object.keys(openWins).length;
+  document.querySelectorAll('#wc,[data-win-count]').forEach(el=>el.textContent=count);
+}
+function updateActiveFromTop(){
+  const visible=Object.entries(openWins).filter(([,w])=>w.style.display!=='none');
+  if(!visible.length){setActiveApp('finder');return;}
+  visible.sort((a,b)=>(parseInt(a[1].style.zIndex)||0)-(parseInt(b[1].style.zIndex)||0));
+  setActiveApp(visible[visible.length-1][0]);
+}
+function openApp(id){
+  if(openWins[id]){
+    const w=openWins[id];
+    w.style.display='flex';
+    w.style.transform='';
+    w.style.opacity='';
+    w.style.pointerEvents='';
+    w.dataset.minimized='false';
+    focusWin(w);
+    initApp(id);
+    return;
+  }
+  const d=WDEF[id]||{t:id,w:480,h:380,x:130,y:80};
+  const win=document.createElement('div');
+  win.className='win opening';win.id='win-'+id;win.dataset.app=id;
+  const ox=d.x+Math.round((Math.random()-.5)*30);
+  const oy=d.y+Math.round((Math.random()-.5)*20);
+  win.style.cssText=`width:${d.w}px;height:${d.h}px;left:${ox}px;top:${oy}px;z-index:${++zTop}`;
+  win.innerHTML=`
+    <div class="titlebar" id="tb-${id}">
+      <div class="tb-dots">
+        <div class="dot dot-r" onclick="closeWin('${id}')"></div>
+        <div class="dot dot-y" onclick="minWin('${id}')"></div>
+        <div class="dot dot-g" onclick="maxWin('${id}')"></div>
+      </div>
+      <div class="tb-title">${d.t}</div>
+      <div class="tb-r"></div>
+    </div>
+    <div class="win-body" id="wb-${id}">${getHTML(id)}</div>
+    <div class="rh" id="rh-${id}"></div>`;
+  document.getElementById('desktop').appendChild(win);
+  openWins[id]=win;
+  const dd=document.getElementById('dd-'+id);if(dd)dd.classList.add('on');
+  makeDrag(win,document.getElementById('tb-'+id));
+  makeResize(win,document.getElementById('rh-'+id));
+  win.addEventListener('mousedown',()=>focusWin(win));
+  focusWin(win);
+  initApp(id);
+  refreshOpenCount();
+  notify(d.t,'Geöffnet');
+}
+
+function focusWin(w){
+  document.querySelectorAll('.win').forEach(x=>x.classList.remove('focused'));
+  w.classList.add('focused');w.style.zIndex=++zTop;
+  const id=w.dataset.app;
+  if(id)setActiveApp(id);
+}
+
+function closeWin(id){
+  const w=openWins[id];if(!w)return;
+  w.style.cssText+=';transition:.15s;transform:scale(.9);opacity:0';
+  setTimeout(()=>{
+    w.remove();delete openWins[id];delete maxed[id];
+    const dd=document.getElementById('dd-'+id);if(dd)dd.classList.remove('on');
+    if(id==='music'){stopMusic();}
+    refreshOpenCount();updateActiveFromTop();
+  },150);
+}
+
+function minWin(id){
+  const w=openWins[id];if(!w)return;
+  w.dataset.minimized='true';
+  w.style.cssText+=';transition:.2s;transform:scale(.15) translateY(60vh);opacity:0;pointer-events:none';
+  setTimeout(()=>{
+    w.style.display='none';
+    w.style.cssText=w.style.cssText.replace(/transition[^;]+;/g,'').replace(/transform[^;]+;/g,'').replace(/opacity[^;]+;/g,'').replace(/pointer-events[^;]+;/g,'');
+    updateActiveFromTop();
+  },200);
+}
+
+function maxWin(id){
+  const w=openWins[id];if(!w)return;
+  if(maxed[id]){
+    Object.assign(w.style,maxed[id]);w.style.borderRadius='';
+    delete maxed[id];
+  } else {
+    maxed[id]={left:w.style.left,top:w.style.top,width:w.style.width,height:w.style.height};
+    Object.assign(w.style,{left:'0',top:'0',width:'100%',height:'100%',borderRadius:'0'});
+  }
+  focusWin(w);
+}
+
+function closeActive(){if(activeApp&&openWins[activeApp])closeWin(activeApp);}
+function closeAll(){Object.keys(openWins).forEach(id=>closeWin(id));}
+function minimizeAll(){Object.keys(openWins).forEach(id=>minWin(id));notify('Fenster','Alle Fenster minimiert');}
+function arrangeWins(){
+  const ids=Object.keys(openWins).filter(id=>openWins[id].style.display!=='none');
+  ids.forEach((id,i)=>{
+    const w=openWins[id];
+    w.style.left=(45+(i%3)*42)+'px';
+    w.style.top=(38+(i%4)*34)+'px';
+    w.style.transform='';w.style.opacity='';w.style.display='flex';
+    focusWin(w);
+  });
+  refreshOpenCount();
+}
+function openExternal(url,label='Link'){
+  window.open(url,'_blank','noopener,noreferrer');
+  notify(label,'Externer Link geöffnet');
+}
+function copyProfileText(){
+  const ok=()=>notify('Kopiert','Profiltext wurde in die Zwischenablage kopiert.');
+  const fail=()=>openInfo('Profiltext',`<h3>Profiltext</h3><p>${PROFILE_TEXT}</p><p>Markieren und kopieren, falls der Browser Clipboard-Zugriff blockiert.</p>`);
+  if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(PROFILE_TEXT).then(ok).catch(fail);
+  else fail();
+}
+function openInfo(title,body,w=430,h=280){
+  const id='info-'+Date.now();
+  const win=document.createElement('div');
+  win.className='win opening';win.id=id;
+  win.style.cssText=`width:${w}px;height:${h}px;left:${120+Math.random()*80}px;top:${70+Math.random()*60}px;z-index:${++zTop}`;
+  win.innerHTML=`
+    <div class="titlebar" id="tb-${id}">
+      <div class="tb-dots"><div class="dot dot-r" onclick="this.closest('.win').remove()"></div><div class="dot dot-y" onclick="this.closest('.win').style.display='none'"></div><div class="dot dot-g" onclick="this.closest('.win').style.width='560px';this.closest('.win').style.height='420px'"></div></div>
+      <div class="tb-title">${title}</div><div class="tb-r"></div>
+    </div>
+    <div class="win-body"><div class="info-content">${body}</div></div>
+    <div class="rh" id="rh-${id}"></div>`;
+  document.getElementById('desktop').appendChild(win);
+  makeDrag(win,document.getElementById('tb-'+id));
+  makeResize(win,document.getElementById('rh-'+id));
+  win.addEventListener('mousedown',()=>focusWin(win));
+  focusWin(win);
+}
+function menuAction(a){
+  closeMenus();
+  if(a==='open-finder')openApp('finder');
+  else if(a==='new-note'){openApp('notes');setTimeout(newNote,90);}
+  else if(a==='open-portfolio')openApp('portfolio');
+  else if(a==='close-active')closeActive();
+  else if(a==='close-all')closeAll();
+  else if(a==='copy-profile')copyProfileText();
+  else if(a==='contact')openExternal(PERSONAL.contact,'Kontakt');
+  else if(a==='select-terminal')openApp('terminal');
+  else if(a==='wallpaper'){cycleWP();notify('Desktop','Hintergrund gewechselt');}
+  else if(a==='arrange'){arrangeWins();notify('Fenster','Layout wurde aufgeräumt');}
+  else if(a==='minimize-all')minimizeAll();
+  else if(a==='fullscreen')maxWin(activeApp);
+  else if(a==='shortcuts')openInfo('Tastenkürzel',`<h3>Tastenkürzel</h3><ul><li><code>⌘/Ctrl + O</code> Finder öffnen</li><li><code>⌘/Ctrl + N</code> neue Notiz</li><li><code>⌘/Ctrl + W</code> aktives Fenster schließen</li><li><code>Esc</code> Menüs schließen</li></ul>`);
+  else if(a==='about')openInfo('Über Linhards Portfolio',`<h3>${PERSONAL.name}</h3><p>${PERSONAL.role}</p><p>Dieses deskOS-Portfolio ist eine einzelne HTML-Datei mit Fenster-Manager, Apps, Notizen, Terminal, Musik-Visualizer, Rechner und Portfolio-Bereich.</p>`);
+  else if(a==='github-ready')openInfo('GitHub Check',`<h3>Bereit für GitHub</h3><ul><li>Eine einzige <code>index.html</code></li><li>Keine Build-Tools nötig</li><li>Responsive Meta-Tag vorhanden</li><li>Menüleiste, Dock, Finder, Terminal, Notizen, Rechner, Music, Settings und Portfolio funktionieren</li></ul><p>Für GitHub Pages einfach als <code>index.html</code> ins Repository legen.</p>`);
+}
+document.addEventListener('keydown',e=>{
+  const mod=e.metaKey||e.ctrlKey;
+  if(e.key==='Escape'){closeMenus();ctxEl.style.display='none';}
+  if(!mod)return;
+  const k=e.key.toLowerCase();
+  if(k==='o'){e.preventDefault();openApp('finder');}
+  if(k==='n'){e.preventDefault();openApp('notes');setTimeout(newNote,80);}
+  if(k==='w'){e.preventDefault();closeActive();}
+});
+
+function makeDrag(win,handle){
+  let sx,sy,wx,wy,drag=false;
+  handle.addEventListener('mousedown',e=>{
+    if(e.target.classList.contains('dot'))return;
+    drag=true;sx=e.clientX;sy=e.clientY;wx=win.offsetLeft;wy=win.offsetTop;e.preventDefault();
+  });
+  document.addEventListener('mousemove',e=>{if(!drag)return;win.style.left=(wx+e.clientX-sx)+'px';win.style.top=Math.max(0,wy+e.clientY-sy)+'px';});
+  document.addEventListener('mouseup',()=>drag=false);
+}
+function makeResize(win,handle){
+  let sx,sy,sw,sh,drag=false;
+  handle.addEventListener('mousedown',e=>{drag=true;sx=e.clientX;sy=e.clientY;sw=win.offsetWidth;sh=win.offsetHeight;e.preventDefault();e.stopPropagation();});
+  document.addEventListener('mousemove',e=>{if(!drag)return;win.style.width=Math.max(290,sw+e.clientX-sx)+'px';win.style.height=Math.max(200,sh+e.clientY-sy)+'px';});
+  document.addEventListener('mouseup',()=>drag=false);
+}
+
+// ── APP HTML ──────────────────────────────────────────────────────────────────
+function getHTML(id){
+  switch(id){
+    case 'finder':return finderHTML();
+    case 'terminal':return termHTML();
+    case 'notes':return notesHTML();
+    case 'calc':return calcHTML();
+    case 'music':return musicHTML();
+    case 'portfolio':return pfHTML();
+    case 'settings':return setsHTML();
+    default:return '<div style="padding:1rem;color:var(--txt2)">App nicht gefunden.</div>';
+  }
+}
+
+// ── FINDER ────────────────────────────────────────────────────────────────────
+const FS={
+  Desktop:['📄 README_Linhard.md','📂 Projekte','🖼 Portfolio.png','📊 Noten.csv','📝 Ziele.txt','📦 Archiv.zip'],
+  Dokumente:['📄 Lebenslauf_Linhard_Zejneli.pdf','📊 Schulprojekte.xlsx','📄 Portfolio_Konzept.docx','📝 Lernnotizen','📄 Bewerbungsunterlagen.pdf'],
+  Bilder:['🖼 Profilbild.jpg','🖼 Portfolio_Preview.png','🖼 Logo.svg','🖼 Wallpaper.jpg','🖼 Projekt_Mockup.png'],
+  Downloads:['📦 vscode.dmg','⚙️ setup.exe','📄 portfolio-export.pdf','📦 code-snippets.zip'],
+  Musik:['🎵 Lofi.mp3','🎵 Mix.mp3','🎵 Chill.mp3','🎵 Jazz.mp3'],
+  Projekte:['📂 linhard-portfolio','📂 school-projects','📂 web-demos','📄 ideas.md','📂 scripts'],
+};
+const FILE_PREVIEWS={
+  'README_Linhard.md':'# Linhard Zejneli\\n\\nIMS Schüler aus Brugg mit Fokus auf Webentwicklung, Datenanalyse, sauberes UI-Design und Teamwork. Dieses Portfolio ist als interaktive Desktop-Oberfläche aufgebaut.',
+  'Ziele.txt':'Ziele:\\n- Portfolio sauber auf GitHub veröffentlichen\\n- Webentwicklung weiter vertiefen\\n- Python und Datenanalyse verbessern\\n- Projekte klar dokumentieren',
+  'Portfolio_Konzept.docx':'Konzept: Persönliches Portfolio als mini Betriebssystem. Apps: Finder, Terminal, Notizen, Rechner, Music, Settings und Portfolio.',
+  'Lernnotizen':'HTML, CSS, JavaScript, React/Next.js und Python regelmäßig üben. Kleine Demos veröffentlichen und sauber beschreiben.',
+  'ideas.md':'Ideen:\\n- Portfolio mit echten Projektlinks verbinden\\n- README für GitHub ergänzen\\n- Mobile Ansicht weiter optimieren',
+  'Noten.csv':'Fach,Status\\nWebentwicklung,aktiv\\nDatenanalyse,aktiv\\nTeamwork,stark\\nPortfolio,online'
+};
+let fsActive='Desktop';
+function finderHTML(){
+  return `<div class="finder-wrap">
+    <div class="finder-sidebar">
+      <div class="fs-sec">Favoriten</div>
+      ${Object.keys(FS).map(k=>`<div class="fs-it ${k===fsActive?'act':''}" onclick="fsSel('${k}')" id="fsi-${k}">📁 ${k}</div>`).join('')}
+      <div class="fs-sec" style="margin-top:.6rem">Tags</div>
+      <div class="fs-it" onclick="notify('Finder','Wichtige Dateien werden hervorgehoben.')"><span style="width:7px;height:7px;border-radius:50%;background:var(--red);display:inline-block"></span> Wichtig</div>
+      <div class="fs-it" onclick="notify('Finder','Arbeitsdateien im Portfolio-Kontext.')"><span style="width:7px;height:7px;border-radius:50%;background:var(--green);display:inline-block"></span> Arbeit</div>
+      <div class="fs-it" onclick="notify('Finder','Private Ziele und Notizen.')"><span style="width:7px;height:7px;border-radius:50%;background:var(--amber);display:inline-block"></span> Privat</div>
+    </div>
+    <div class="finder-files" id="finder-files">${fsFiles(fsActive)}</div>
+  </div>`;
+}
+function fsFiles(f){
+  return (FS[f]||[]).map(x=>`<div class="fi" onclick="openFile('${encodeURIComponent(x)}',this)"><span class="fi-ico">${x.split(' ')[0]}</span><div class="fi-nm">${x.slice(x.indexOf(' ')+1)}</div></div>`).join('');
+}
+function fsSel(f){
+  fsActive=f;
+  document.querySelectorAll('[id^="fsi-"]').forEach(el=>el.classList.remove('act'));
+  const el=document.getElementById('fsi-'+f);if(el)el.classList.add('act');
+  const fc=document.getElementById('finder-files');if(fc)fc.innerHTML=fsFiles(f);
+}
+function escHtml(v){return String(v).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));}
+function openFile(enc,el){
+  const x=decodeURIComponent(enc);
+  const icon=x.split(' ')[0];
+  const name=x.slice(x.indexOf(' ')+1);
+  if(el){el.classList.add('opening-file');setTimeout(()=>el.classList.remove('opening-file'),500);}
+  if(icon==='📂'){
+    if(FS[name]){fsSel(name);notify('Finder',`${name} geöffnet`);return;}
+    openInfo(name,`<h3>📂 ${escHtml(name)}</h3><p>Projektordner für ${PERSONAL.name}. Dieser Ordner ist als Demo-Preview angelegt und kann später mit echten Dateien verlinkt werden.</p><ul><li>README.md</li><li>src/</li><li>assets/</li><li>package.json</li></ul>`);
+    return;
+  }
+  if(name.includes('Lebenslauf')||name.includes('Bewerbung')){
+    openInfo(name,`<h3>📄 ${escHtml(name)}</h3><p>Platzhalter für Lebenslauf/Bewerbungsunterlagen. Für GitHub kannst du hier später eine echte PDF im Repository verlinken.</p><p><button class="ntbb" onclick="openExternal(PERSONAL.website,'Portfolio')">Portfolio öffnen</button></p>`);
+    return;
+  }
+  if(icon==='🖼'){
+    openInfo(name,`<h3>🖼 ${escHtml(name)}</h3><p>Bildvorschau-Platzhalter für dein Portfolio. Später kannst du echte Screenshots in einen <code>assets/</code>-Ordner legen.</p>`,420,245);
+    return;
+  }
+  if(icon==='🎵'){openApp('music');notify('Music',`${name} in Music geöffnet`);return;}
+  const body=FILE_PREVIEWS[name]||`${name} ist eine Demo-Datei im Portfolio-Desktop. Inhalt kann später durch echte Repository-Dateien ersetzt werden.`;
+  openInfo(name,`<h3>${escHtml(name)}</h3><pre style="white-space:pre-wrap;font-family:var(--mono);font-size:.75rem;color:var(--txt2)">${escHtml(body)}</pre>`);
+}
+
+// ── TERMINAL ──────────────────────────────────────────────────────────────────
+let thist=[],thi=-1,tpwd='~';
+const TCMDS={
+  help:()=>`<span class="tg">Verfügbare Befehle:</span>\n  <span class="tb-c">ls pwd cd open whoami profile website kaggle linkedin contact date clear neofetch matrix joke banner</span>`,
+  ls:()=>(FS[tpwd==='~'?'Desktop':Object.keys(FS).find(k=>k.toLowerCase()===tpwd.replace('~/','').toLowerCase())||'Desktop']||[]).map(f=>`<span class="tb-c">${f}</span>`).join('  '),
+  pwd:()=>`<span class="tg">/home/linhard/${tpwd.replace('~','')}</span>`,
+  whoami:()=>'<span class="tg">linhard@deskos</span>',
+  profile:()=>`<span class="tg">${PROFILE_TEXT}</span>`,
+  website:()=>{openExternal(PERSONAL.website,'Website');return '<span class="tg">Website geöffnet.</span>';},
+  kaggle:()=>{openExternal(PERSONAL.kaggle,'Kaggle');return '<span class="tg">Kaggle geöffnet.</span>';},
+  linkedin:()=>{openExternal(PERSONAL.linkedin,'LinkedIn');return '<span class="tg">LinkedIn-Suche geöffnet.</span>';},
+  contact:()=>{openExternal(PERSONAL.contact,'Kontakt');return '<span class="tg">Kontaktbereich geöffnet.</span>';},
+  open:a=>{const app=(a[0]||'portfolio').toLowerCase();const map={finder:'finder',portfolio:'portfolio',terminal:'terminal',notes:'notes',notizen:'notes',calc:'calc',rechner:'calc',music:'music',settings:'settings'};if(map[app]){openApp(map[app]);return `<span class="tg">${map[app]} geöffnet.</span>`;}return `<span class="te">App nicht gefunden: ${app}</span>`;},
+  date:()=>`<span class="ta">${new Date().toLocaleString('de-DE')}</span>`,
+  echo:a=>`<span class="tg">${a.join(' ')}</span>`,
+  cd:a=>{const t=a[0]||'~';if(t==='~'||t==='..'){tpwd='~';return '';}const f=Object.keys(FS).find(k=>k.toLowerCase()===t.replace('~/','').toLowerCase());if(f){tpwd='~/'+f;return '';}return `<span class="te">Ordner nicht gefunden: ${t}</span>`;},
+  banner:()=>`<span class="tg">╔════════════════════════╗</span>\n<span class="tg">║   Linhard deskOS v2   ║</span>\n<span class="tg">╚════════════════════════╝</span>`,
+  neofetch:()=>`<span class="tb-c">       ___      </span>  <span class="tg">linhard</span>@<span class="tg">deskos</span>
+<span class="tb-c">      /⬡OS\\     </span>  ─────────────
+<span class="tb-c">     |     |    </span>  <span class="ta">Name:</span>    Linhard Zejneli
+<span class="tb-c">      \\___/     </span>  <span class="ta">Ort:</span>     Brugg, Schweiz
+                 <span class="ta">Fokus:</span>   Web · Daten · Design
+                 <span class="ta">RAM:</span>     ${Math.round((performance.memory?.usedJSHeapSize||0)/1048576)} MB`,
+  joke:()=>{const j=['Warum mögen Devs dunkle Themes? Weil Licht Bugs anzieht.','10 Arten von Menschen: die Binär verstehen, und die nicht.','Debugging = removing bugs. Programming = adding bugs.'];return `<span class="tg">${j[Math.floor(Math.random()*j.length)]}</span>`;},
+  matrix:()=>{startMatrix();return '<span class="tg">Matrix läuft... Tippe "clear" zum Stoppen.</span>';},
+  clear:()=>{if(matInt){clearInterval(matInt);matInt=null;}setTimeout(()=>{const tb=document.getElementById('tb');if(tb)tb.innerHTML='';},10);return '';},
+};
+let matInt=null;
+function startMatrix(){
+  const tb=document.getElementById('tb');if(!tb)return;
+  const chars='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789@#$%&';
+  matInt=setInterval(()=>{
+    const l=document.createElement('div');l.className='tl';l.style.color='#00ff41';
+    l.innerHTML=Array.from({length:Math.floor(Math.random()*30+20)},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
+    tb.appendChild(l);tb.parentElement.scrollTop=99999;
+    if(tb.children.length>100)tb.removeChild(tb.firstChild);
+  },55);
+}
+function termHTML(){
+  return `<div style="display:flex;flex-direction:column;height:100%;background:#080a10">
+    <div class="terminal" id="tb-wrap" style="flex:1;overflow-y:auto">
+      <div id="tb">
+        <div class="tl"><span class="tg">deskOS</span> Terminal v2.0 — Tippe <span class="ta">help</span> für Befehle</div>
+        <div class="tl" style="color:var(--txt3)">───────────────────────────────────</div>
+      </div>
+    </div>
+    <div class="ti-row">
+      <span class="tp">linhard@deskos</span><span style="color:var(--txt3)">:</span><span class="tb-c" id="tpwd-lbl">~</span><span class="tp"> $ </span>
+      <input class="ti" id="ti" autocomplete="off" spellcheck="false" onkeydown="tkey(event)">
+    </div>
+  </div>`;
+}
+function tkey(e){
+  const inp=document.getElementById('ti');if(!inp)return;
+  if(e.key==='Enter'){
+    const raw=inp.value.trim();
+    const [cmd,...args]=raw.split(' ');
+    inp.value='';
+    const tb=document.getElementById('tb');if(!tb)return;
+    const row=document.createElement('div');row.className='tl';
+    row.innerHTML=`<span class="tp">linhard@deskos</span><span style="color:var(--txt3)">:</span><span class="tb-c">${tpwd}</span><span class="tp"> $ </span><span class="tc">${raw}</span>`;
+    tb.appendChild(row);
+    if(raw){
+      thist.unshift(raw);thi=-1;
+      const fn=TCMDS[cmd.toLowerCase()];
+      const out=fn?fn(args):`<span class="te">${cmd}: Befehl nicht gefunden. Tippe 'help'.</span>`;
+      if(out){const ol=document.createElement('div');ol.className='tl to';ol.innerHTML=out;tb.appendChild(ol);}
+      const pl=document.getElementById('tpwd-lbl');if(pl)pl.textContent=tpwd;
+    }
+    const wrap=document.getElementById('tb-wrap');if(wrap)wrap.scrollTop=99999;
+  } else if(e.key==='ArrowUp'){thi=Math.min(thi+1,thist.length-1);inp.value=thist[thi]||'';}
+  else if(e.key==='ArrowDown'){thi=Math.max(thi-1,-1);inp.value=thi>=0?thist[thi]:'';}
+}
+
+// ── NOTES ─────────────────────────────────────────────────────────────────────
+const DEFAULT_NOTES=[
+  {id:1,t:'Portfolio-Ideen 💡',b:'- Projekte sauber präsentieren\n- Über mich kurz und klar halten\n- Kontaktbereich prüfen\n- Neue Skills ergänzen\n- Website mobil testen'},
+  {id:2,t:'Schule / Projekte 📋',b:'Datum: 29.04.2026\n\n1. IMS-Aufgaben organisieren\n2. Portfolio aktualisieren\n3. Code-Demos testen\n\nTODO:\n- Lebenslauf prüfen\n- GitHub/Kaggle aktuell halten'},
+  {id:3,t:'Ziele 🎯',b:'- Webentwicklung weiter vertiefen\n- Saubere Projekte veröffentlichen\n- Python/Datenanalyse verbessern\n- Teamwork im Sport und in Projekten stärken\n- Portfolio weiter ausbauen'},
+];
+let ndata=(()=>{try{return JSON.parse(localStorage.getItem('linhard_notes')||'null')||DEFAULT_NOTES}catch(e){return DEFAULT_NOTES}})();
+let nact=ndata[0]?.id||1;
+function persistNotes(){try{localStorage.setItem('linhard_notes',JSON.stringify(ndata))}catch(e){}}
+function notesHTML(){
+  const an=ndata.find(n=>n.id===nact)||ndata[0]||{t:'Neue Notiz',b:''};
+  return `<div class="notes-wrap">
+    <div class="nl" style="overflow-y:auto">
+      <button class="new-n" onclick="newNote()">+ Neue Notiz</button>
+      ${ndata.map(n=>`<div class="ni ${n.id===nact?'act':''}" onclick="selNote(${n.id})" id="ni-${n.id}">
+        <div class="ni-t">${n.t}</div><div class="ni-p">${n.b.slice(0,38)}...</div>
+      </div>`).join('')}
+    </div>
+    <div class="ne">
+      <div class="ntb">
+        <button class="ntbb" onclick="fmtN('**','**')"><b>B</b></button>
+        <button class="ntbb" onclick="fmtN('_','_')"><i>I</i></button>
+        <button class="ntbb" onclick="fmtN('\\n- ','')">• Liste</button>
+        <button class="ntbb" onclick="fmtN('## ','')">H2</button>
+        <button class="ntbb" onclick="deleteNote()">Löschen</button>
+        <span style="margin-left:auto;color:var(--txt3);font-size:.7rem">${an.t}</span>
+      </div>
+      <textarea class="nc" id="nc" oninput="saveNote()" placeholder="Tippe hier...">${an.b}</textarea>
+    </div>
+  </div>`;
+}
+function selNote(id){saveNote();nact=id;const wb=document.getElementById('wb-notes');if(wb)wb.innerHTML=notesHTML();}
+function saveNote(){const el=document.getElementById('nc');if(!el)return;const n=ndata.find(x=>x.id===nact);if(n){n.b=el.value;persistNotes();}}
+function newNote(){saveNote();const id=Date.now();ndata.unshift({id,t:'Neue Notiz ✏️',b:''});nact=id;persistNotes();const wb=document.getElementById('wb-notes');if(wb)wb.innerHTML=notesHTML();notify('Notizen','Neue Notiz erstellt');}
+function deleteNote(){if(ndata.length<=1){notify('Notizen','Mindestens eine Notiz bleibt erhalten.');return;}ndata=ndata.filter(n=>n.id!==nact);nact=ndata[0].id;persistNotes();const wb=document.getElementById('wb-notes');if(wb)wb.innerHTML=notesHTML();notify('Notizen','Notiz gelöscht');}
+function fmtN(p,s){const ta=document.getElementById('nc');if(!ta)return;const a=ta.selectionStart,b=ta.selectionEnd;ta.setRangeText(p+ta.value.slice(a,b)+s,a,b,'end');ta.focus();saveNote();}
+
+// ── CALCULATOR ────────────────────────────────────────────────────────────────
+let cval='0',cexpr='',cop='',cprev='',creset=false;
+function calcHTML(){
+  const rows=[
+    [['AC','fn'],['±','fn'],['%','fn'],['÷','op']],
+    [['7',''],['8',''],['9',''],['×','op']],
+    [['4',''],['5',''],['6',''],['−','op']],
+    [['1',''],['2',''],['3',''],['+ ','op']],
+    [['0','z2'],['·',''],['=','eq']],
+  ];
+  const btns=rows.map(r=>r.map(([v,c])=>`<button class="cb ${c}" onclick="cp('${v.trim()}')">${v}</button>`).join('')).join('');
+  return `<div class="calc">
+    <div class="calc-disp">
+      <div class="calc-expr" id="cexpr"></div>
+      <div class="calc-val" id="cval">0</div>
+    </div>
+    <div class="cg">${btns}</div>
+  </div>`;
+}
+function cup(){
+  const ve=document.getElementById('cval');const ee=document.getElementById('cexpr');
+  if(ve)ve.textContent=cval.length>12?parseFloat(cval).toExponential(4):cval;
+  if(ee)ee.textContent=cexpr;
+}
+function cp(v){
+  if(v==='AC'){cval='0';cexpr='';cop='';cprev='';creset=false;}
+  else if(v==='±'){cval=cval.startsWith('-')?cval.slice(1):'-'+cval;}
+  else if(v==='%'){cval=String(parseFloat(cval)/100);}
+  else if(['÷','×','−','+'].includes(v)){cop=v;cprev=cval;cexpr=cval+' '+v;creset=true;}
+  else if(v==='='){
+    if(!cop)return;
+    const a=parseFloat(cprev),b=parseFloat(cval);
+    cexpr=cprev+' '+cop+' '+cval+' =';
+    const r={'+':a+b,'−':a-b,'×':a*b,'÷':b!==0?a/b:'Error'}[cop];
+    cval=r==='Error'?'Error':String(Math.round(r*1e10)/1e10);cop='';creset=true;
+  } else if(v==='·'){if(!cval.includes('.'))cval+='.';}
+  else {cval=creset||cval==='0'?v:cval+v;creset=false;}
+  cup();
+}
+
+// ── MUSIC VISUALIZER ──────────────────────────────────────────────────────────
+const TRACKS=[
+  {t:'Lofi Study Beats',a:'ChillHop Collective',d:'3:42',col:'#6c63ff'},
+  {t:'Midnight City',a:'M83 · Ambient',d:'4:03',col:'#38bdf8'},
+  {t:'Coding in the Dark',a:'Deep Focus',d:'5:11',col:'#34d399'},
+  {t:'Neon Dreams',a:'SynthWave 84',d:'4:28',col:'#f472b6'},
+  {t:'Rainy Day Jazz',a:'Cafe Acoustics',d:'3:55',col:'#fbbf24'},
+  {t:'Late Night Drive',a:'Retrowave FM',d:'4:15',col:'#a78bfa'},
+];
+let mTrack=0,mPlay=false,mProg=0,mIntvl=null,vizRaf=null,mShuffleOn=false,mRepeatOn=false;
+function musicHTML(){
+  return `<div class="music-wrap">
+    <div class="m-viz"><canvas id="m-canvas"></canvas></div>
+    <div class="m-title" id="m-title">${TRACKS[0].t}</div>
+    <div class="m-sub" id="m-sub">${TRACKS[0].a}</div>
+    <div class="m-prog-row">
+      <span class="m-time" id="m-cur">0:00</span>
+      <div class="m-prog" id="m-prog" onclick="mSeek(event)"><div class="m-fill" id="m-fill" style="width:0%"></div></div>
+      <span class="m-time" id="m-end" style="text-align:right">${TRACKS[0].d}</span>
+    </div>
+    <div class="m-ctrls">
+      <div class="mc" onclick="mPrev()">⏮</div>
+      <div class="mc pl" id="mc-pl" onclick="mToggle()">▶</div>
+      <div class="mc" onclick="mNext()">⏭</div>
+      <div class="mc" id="mc-shuf" onclick="mShuffle()" style="font-size:.72rem" title="Shuffle">⇄</div>
+      <div class="mc" id="mc-rep" onclick="mRepeat()" style="font-size:.72rem" title="Repeat">↻</div>
+    </div>
+    <div class="tl-list">
+      ${TRACKS.map((t,i)=>`<div class="ti-t ${i===0?'act':''}" id="tr-${i}" onclick="mSel(${i})">
+        <div class="ti-n">${i===0?'♫':(i+1)}</div>
+        <div class="ti-info"><div class="ti-name">${t.t}</div><div class="ti-art">${t.a}</div></div>
+        <div class="ti-dur">${t.d}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
+}
+function initViz(){
+  const c=document.getElementById('m-canvas');if(!c)return;
+  c.width=c.offsetWidth||420;c.height=120;
+  const ctx=c.getContext('2d');
+  const draw=()=>{
+    vizRaf=requestAnimationFrame(draw);
+    ctx.clearRect(0,0,c.width,c.height);
+    const t=Date.now()/1000,bars=80,bw=c.width/bars;
+    const col=TRACKS[mTrack].col;
+    for(let i=0;i<bars;i++){
+      const amp=mPlay?(Math.sin(t*2.2+i*.38)*.4+.5)*(Math.sin(t*.8+i*.62)*.3+.5):(Math.sin(t*.4+i*.3)*.06+.07);
+      const h=amp*c.height*.92;
+      const alpha=0.45+amp*.55;
+      ctx.fillStyle=col+Math.round(alpha*255).toString(16).padStart(2,'0');
+      ctx.fillRect(i*bw+.5,c.height-h,bw-1,h);
+    }
+  };
+  if(vizRaf)cancelAnimationFrame(vizRaf);
+  draw();
+}
+function mToggle(){
+  mPlay=!mPlay;
+  const b=document.getElementById('mc-pl');if(b)b.textContent=mPlay?'⏸':'▶';
+  if(mPlay){
+    const totSec=(() => {const p=TRACKS[mTrack].d.split(':');return +p[0]*60+ +p[1];})();
+    mIntvl=setInterval(()=>{
+      mProg+=100/(totSec*10);
+      const f=document.getElementById('m-fill');if(f)f.style.width=Math.min(100,mProg)+'%';
+      const s=Math.floor(mProg/100*totSec);
+      const ct=document.getElementById('m-cur');if(ct)ct.textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+      if(mProg>=100)mNext();
+    },100);
+  } else {clearInterval(mIntvl);}
+}
+function stopMusic(){mPlay=false;clearInterval(mIntvl);if(vizRaf)cancelAnimationFrame(vizRaf);}
+function mSel(i){
+  mTrack=i;mProg=0;clearInterval(mIntvl);mPlay=false;
+  document.querySelectorAll('.ti-t').forEach((el,j)=>{el.classList.toggle('act',j===i);el.querySelector('.ti-n').textContent=j===i?'♫':(j+1);});
+  const t=TRACKS[i];
+  const mt=document.getElementById('m-title');if(mt)mt.textContent=t.t;
+  const ms=document.getElementById('m-sub');if(ms)ms.textContent=t.a;
+  const me=document.getElementById('m-end');if(me)me.textContent=t.d;
+  const mf=document.getElementById('m-fill');if(mf)mf.style.width='0%';
+  const mc=document.getElementById('m-cur');if(mc)mc.textContent='0:00';
+  const b=document.getElementById('mc-pl');if(b)b.textContent='▶';
+  mToggle();
+}
+function mNext(){
+  if(mRepeatOn){mSel(mTrack);return;}
+  if(mShuffleOn){
+    let n=Math.floor(Math.random()*TRACKS.length);
+    if(TRACKS.length>1)while(n===mTrack)n=Math.floor(Math.random()*TRACKS.length);
+    mSel(n);return;
+  }
+  mSel((mTrack+1)%TRACKS.length);
+}
+function mPrev(){mSel((mTrack-1+TRACKS.length)%TRACKS.length);}
+function mSeek(e){const p=document.getElementById('m-prog');if(!p)return;const r=p.getBoundingClientRect();mProg=(e.clientX-r.left)/r.width*100;const f=document.getElementById('m-fill');if(f)f.style.width=Math.max(0,Math.min(100,mProg))+'%';}
+function mShuffle(){mShuffleOn=!mShuffleOn;const b=document.getElementById('mc-shuf');if(b)b.style.borderColor=mShuffleOn?'var(--acc2)':'var(--brd2)';notify('Music','Shuffle '+(mShuffleOn?'an':'aus'));}
+function mRepeat(){mRepeatOn=!mRepeatOn;const b=document.getElementById('mc-rep');if(b)b.style.borderColor=mRepeatOn?'var(--acc2)':'var(--brd2)';notify('Music','Repeat '+(mRepeatOn?'an':'aus'));}
+
+// ── PORTFOLIO ─────────────────────────────────────────────────────────────────
+function pfHTML(){
+  const sk=[
+    {n:'HTML / CSS',p:90,c:'linear-gradient(90deg,#6c63ff,#a78bfa)'},
+    {n:'JavaScript',p:84,c:'linear-gradient(90deg,#38bdf8,#6366f1)'},
+    {n:'React / Next.js',p:78,c:'linear-gradient(90deg,#34d399,#38bdf8)'},
+    {n:'Python / Datenanalyse',p:72,c:'linear-gradient(90deg,#f472b6,#a78bfa)'},
+    {n:'UI/UX Design',p:76,c:'linear-gradient(90deg,#34d399,#6366f1)'},
+    {n:'Teamwork / Kommunikation',p:88,c:'linear-gradient(90deg,#fbbf24,#f87171)'},
+  ];
+  const pr=[
+    {n:'Linhard Portfolio',b:'Online',bc:'var(--green)',d:'Persönliche Portfolio-Seite mit moderner Oberfläche, Projekten und Kontaktbereich.',tags:['Portfolio','Web','Design']},
+    {n:'IMS Projekte',b:'Schule',bc:'var(--amber)',d:'Schul- und Praxisprojekte rund um Webentwicklung, Daten und digitale Lösungen.',tags:['HTML','JavaScript','Python']},
+    {n:'FC Brugg',b:'Team',bc:'var(--acc2)',d:'Disziplin, Teamgeist und Zielstrebigkeit aus dem Fussball auch in Projekte übertragen.',tags:['Teamwork','Fokus','Sport']},
+  ];
+  const tl=[
+    {t:'IMS Schüler',s:'Kantonsschule Baden · Brugg',d:'aktuell'},
+    {t:'Web & Portfolio Projekte',s:'Eigene Projekte · Frontend & Design',d:'laufend'},
+    {t:'Spieler',s:'FC Brugg · Team & Wettkampf',d:'aktuell'},
+  ];
+  return `<div class="pf">
+    <div class="pf-hero">
+      <div class="pf-av">👤</div>
+      <div class="pf-name">Linhard Zejneli</div>
+      <div class="pf-role">IMS Schüler · Webentwicklung · Portfolio</div>
+      <div class="pf-bio">Ich bin Linhard Zejneli aus Brugg. Ich interessiere mich für Webentwicklung, digitale Projekte und sauberes Design — mit Fokus auf Lernen, Teamwork und stetige Verbesserung.</div>
+      <div class="pf-links">
+        <div class="pf-lnk" onclick="openExternal(PERSONAL.website,'Website')">🌐 Website</div><div class="pf-lnk" onclick="openExternal(PERSONAL.linkedin,'LinkedIn')">💼 LinkedIn</div>
+        <div class="pf-lnk" onclick="openExternal(PERSONAL.kaggle,'Kaggle')">📊 Kaggle</div><div class="pf-lnk" onclick="openExternal(PERSONAL.contact,'Kontakt')">📧 Kontakt</div>
+      </div>
+    </div>
+    <div class="pf-sec">
+      <div class="pf-sec-t">Skills</div>
+      ${sk.map(s=>`<div class="sk-bar"><div class="sk-i"><span class="sk-n">${s.n}</span><span class="sk-p">${s.p}%</span></div><div class="sk-tr"><div class="sk-fl" style="width:0%;background:${s.c}" data-p="${s.p}"></div></div></div>`).join('')}
+    </div>
+    <div class="pf-sec">
+      <div class="pf-sec-t">Projekte</div>
+      ${pr.map(p=>`<div class="pc" onclick="projectInfo('${p.n}')"><div class="pc-hd"><div class="pc-nm">${p.n}</div><div class="pc-bdg" style="color:${p.bc};border-color:${p.bc}">${p.b}</div></div><div class="pc-d">${p.d}</div><div class="pc-tags">${p.tags.map(t=>`<span class="pc-tag">${t}</span>`).join('')}</div></div>`).join('')}
+    </div>
+    <div class="pf-sec">
+      <div class="pf-sec-t">Erfahrung</div>
+      ${tl.map(t=>`<div class="tl-item"><div class="tl-dot"></div><div><div class="tl-t">${t.t}</div><div class="tl-s">${t.s}</div><div class="tl-d">${t.d}</div></div></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function projectInfo(name){
+  if(name==='Linhard Portfolio'){openExternal(PERSONAL.website,'Portfolio');return;}
+  openInfo(name,`<h3>${name}</h3><p>Projektkarte von Linhard Zejneli. Diese Karte ist klickbar und kann später mit einem echten GitHub-Repository oder einer Live-Demo verbunden werden.</p>`);
+}
+
+// ── SETTINGS ──────────────────────────────────────────────────────────────────
+const WP_NAMES=['Aurora','Ocean','Sunset','Forest'];
+const WP_COLORS=['linear-gradient(135deg,#0b0d14 30%,#1a0533)','linear-gradient(135deg,#061820 30%,#0d2b1a)','linear-gradient(135deg,#1a0800 30%,#2a1400)','linear-gradient(135deg,#010d1a 30%,#00140a)'];
+function setsHTML(){
+  return `<div class="sets">
+    <div class="set-sec">
+      <div class="set-t">Hintergrund</div>
+      <div class="wp-grid" id="wp-grid">
+        ${WP_NAMES.map((n,i)=>`<div class="wp-th ${i===wpI?'act':''}" id="wpt-${i}" style="background:${WP_COLORS[i]}" onclick="setWP(${i})">${n}</div>`).join('')}
+      </div>
+    </div>
+    <div class="set-sec">
+      <div class="set-t">System</div>
+      <div class="set-row"><span class="set-lbl">Animationen</span><div class="tog ${document.body.classList.contains('no-anim')?'':'on'}" onclick="toggleAnimations(this)"></div></div>
+      <div class="set-row"><span class="set-lbl">Benachrichtigungen</span><div class="tog ${notifOn?'on':''}" onclick="toggleNotifications(this)"></div></div>
+      <div class="set-row"><span class="set-lbl">Dock Auto-Hide</span><div class="tog ${document.body.classList.contains('dock-auto')?'on':''}" onclick="toggleDockAuto(this)"></div></div>
+      <div class="set-row"><span class="set-lbl">Fenster offen</span><span class="set-val" data-win-count>${Object.keys(openWins).length}</span></div>
+    </div>
+    <div class="set-sec">
+      <div class="set-t">Portfolio</div>
+      <div class="set-row"><span class="set-lbl">Besitzer</span><span class="set-val">${PERSONAL.name}</span></div>
+      <div class="set-row"><span class="set-lbl">Ort</span><span class="set-val">${PERSONAL.place}</span></div>
+      <div class="set-row"><span class="set-lbl">Website</span><span class="set-val" onclick="openExternal(PERSONAL.website,'Website')" style="cursor:pointer">öffnen</span></div>
+      <div class="set-row"><span class="set-lbl">Kaggle</span><span class="set-val" onclick="openExternal(PERSONAL.kaggle,'Kaggle')" style="cursor:pointer">öffnen</span></div>
+    </div>
+    <div class="set-sec">
+      <div class="set-t">Info</div>
+      <div class="set-row"><span class="set-lbl">Version</span><span class="set-val">deskOS 2.0 · GitHub Ready</span></div>
+      <div class="set-row"><span class="set-lbl">Engine</span><span class="set-val">HTML5 · Canvas · CSS3</span></div>
+      <div class="set-row"><span class="set-lbl">Fenster gesamt</span><span class="set-val" id="wc">${Object.keys(openWins).length}</span></div>
+    </div>
+  </div>`;
+}
+function setWP(i){
+  wpI=i;
+  document.querySelectorAll('[id^="wpt-"]').forEach((el,j)=>el.classList.toggle('act',j===i));
+  notify('Einstellungen',`Hintergrund: ${WP_NAMES[i]}`);
+}
+function updateWPThumbs(){
+  document.querySelectorAll('[id^="wpt-"]').forEach((el,j)=>el.classList.toggle('act',j===wpI));
+}
+function toggleAnimations(el){
+  el.classList.toggle('on');
+  document.body.classList.toggle('no-anim',!el.classList.contains('on'));
+  notify('Einstellungen','Animationen '+(el.classList.contains('on')?'an':'aus'),true);
+}
+function toggleNotifications(el){
+  el.classList.toggle('on');
+  notifOn=el.classList.contains('on');
+  notify('Einstellungen','Benachrichtigungen '+(notifOn?'an':'aus'),true);
+}
+function toggleDockAuto(el){
+  el.classList.toggle('on');
+  document.body.classList.toggle('dock-auto',el.classList.contains('on'));
+  notify('Dock',el.classList.contains('on')?'Auto-Hide aktiv':'Auto-Hide deaktiviert',true);
+}
+
+// ── INIT APPS ─────────────────────────────────────────────────────────────────
+function initApp(id){
+  setTimeout(()=>{
+    if(id==='music')initViz();
+    if(id==='portfolio'){document.querySelectorAll('.sk-fl').forEach(el=>setTimeout(()=>el.style.width=el.dataset.p+'%',80));}
+    if(id==='terminal'){const ti=document.getElementById('ti');if(ti)ti.focus();}
+    if(id==='settings')refreshOpenCount();
+  },60);
+}
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+window.addEventListener('load',()=>{
+  setTimeout(()=>notify('Linhard deskOS','Willkommen! Dock, Menüleiste und Rechtsklick sind aktiv.'),700);
+  setTimeout(()=>notify('Tipp','Oben in Datei/Bearbeiten/Ansicht/Hilfe gibt es jetzt echte Aktionen.'),2400);
+  setTimeout(()=>notify('Tipp','Finder-Dateien, Portfolio-Links, Music-Buttons und Settings sind klickbar.'),4200);
+});
+</script>
+</body>
+</html>
